@@ -44,7 +44,7 @@ Guideline numbers refer to the App Review Guidelines: https://developer.apple.co
 8. **Tip jar.** Create three consumable products: `ca.germily.app.tip.small` (CA$1.99), `ca.germily.app.tip.medium` (CA$4.99) and `ca.germily.app.tip.large` (CA$9.99). Settings lists them cheapest first under "Offer a soup".
 9. **Offer codes.** Codes that give the Season Pass are created on the subscription's Offer Codes page. Settings opens Apple's redemption sheet with "Redeem a code".
 10. **App Store Small Business Program.** Enroll before the first sale to pay a 15% commission instead of 30%.
-11. **Secrets for the Release workflow.** `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (an App Store Connect API key with the App Manager role).
+11. **Secrets for the Release workflow.** `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (an App Store Connect API key with the Admin role: developers report that exporting with cloud-managed signing fails with "Cloud signing permission error" under App Manager or Developer).
 12. **App Store Connect record.** Name, subtitle, description, keywords, screenshots, support URL (`<server>/support`), privacy policy URL (`<server>/privacy`). End the description, in English and in French, with `Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`: guideline 3.1.2 requires the Terms of Use link in the metadata of an app with subscriptions, and a description that lacks it in one language is rejected.
 13. **Name check.** Search the App Store and trademark registers for "Germily" in the target countries.
 14. **Review demo.** On the production server, create a crew with two or three members and a few shared germs, and a daycare with a group and a recent notice. Put their codes in the review notes below, and record a short video of a daycare notice arriving as a push. Keep them for every review.
@@ -55,7 +55,7 @@ Guideline numbers refer to the App Review Guidelines: https://developer.apple.co
 
 **Category.** Health & Fitness or Lifestyle. Do not select the Kids category: the app is for parents.
 
-**Privacy nutrition labels.** Data collected, none used for tracking, purpose "App Functionality", all "linked to the user" except Device ID:
+**Privacy nutrition labels.** Data collected, none used for tracking, purpose "App Functionality", all "linked to the user":
 
 | Type | Why |
 | --- | --- |
@@ -63,7 +63,7 @@ Guideline numbers refer to the App Review Guidelines: https://developer.apple.co
 | Health | Germs the user chooses to share with a crew |
 | Other User Content | Crew name and reactions, daycare notices |
 | User ID | The anonymous crew and daycare sessions |
-| Device ID | The push address of a family that joins a daycare, not linked to the user |
+| Device ID | The push address of a family that joins a daycare, kept with its anonymous session |
 
 If Crew is disabled, the answer is "Data Not Collected".
 
@@ -71,7 +71,7 @@ If Crew is disabled, the answer is "Data Not Collected".
 
 **Review notes.** Replace the bracketed parts, then paste:
 
-> Germily is a humor app for parents who catch the germs their kids bring home from daycare. It offers general health information from public sources and does not diagnose: the symptom pages only sort the app's own catalog for the parent's logbook, the result is labeled as a guess, and "Trouble breathing" leads to help lines instead of a list.
+> Germily is a humor app for parents who catch the germs their kids bring home from daycare. It offers general health information from public sources and does not diagnose: the symptom pages only sort the app's own catalog for the parent's logbook, the result is labeled as a guess, and "Trouble breathing" opens a page that asks the parent to call a health line, or the emergency number if it looks serious, before any list.
 >
 > No account or login is needed. Everything works offline except Crew and daycare notices.
 >
@@ -90,7 +90,7 @@ If Crew is disabled, the answer is "Data Not Collected".
 | Risk | Detail |
 | --- | --- |
 | 5.1.1(ix) | Apple expects apps in regulated fields that collect sensitive data, health included, to be submitted by a legal entity. Germily keeps the journal and its photos on the device and offers general information only, but a reviewer may still ask, more so now that photos of sick kids can be kept for a doctor. Disabling Crew removes all health data collection. The developer account is planned as an individual: if review asks for an organization, the account must be converted, which needs an incorporated company, or Crew must be disabled. A question for the lawyer. |
-| 1.4.1 | The symptom pages rank the catalog's germs by the signs a parent ticks. The screen calls the result a guess for the logbook, not a diagnosis, and trouble breathing leads to the help lines instead of a list. A reviewer may still read it as a diagnostic feature. |
+| 1.4.1 | The symptom pages rank the catalog's germs by the signs a parent ticks. The screen calls the result a guess for the logbook, not a diagnosis, and trouble breathing opens a page that asks the parent to call a health line or the emergency number before any list. A reviewer may still read it as a diagnostic feature. |
 | Case file review | Timing, contagion, care and "when to call" statements were re-read against the linked pages on 2026-11-19, the "what it is", symptom and spread lines on 2026-11-20, and the second myth of each germ and the lesson drafts on 2026-11-22. The text has not been reviewed by a clinician, and the trivia lines of the deep dives are not covered by the linked pages. `check_repo.py --release` fails until every germ and bundled lesson has its `reviewedOn` day. |
 | Source links | `check_links.py` fails on a broken link and lists as not verified the sites that refuse scripts or still do not answer on a second, longer try. Open those in a browser before a release. |
 | Moderation duty | Guideline 1.2 expects timely responses. The moderation page at `<server>/admin`, which lists reported members and notices, must be checked daily once Crew is live. |
@@ -109,7 +109,7 @@ If Crew is disabled, the answer is "Data Not Collected".
 | Copied text | The doctor's summary and a daycare's private address leave the clipboard after five minutes, but Universal Clipboard still carries them to the user's other devices in the meantime. |
 | Live Activity length | iOS ends a Live Activity after about 8 hours, so it starts only when the window closes within 8 hours and the app is opened. Local notifications and the widget cover the rest of the window. |
 | Siri phrases | App Shortcuts phrases are English only. |
-| US age laws | Texas requires apps to request the age range Apple shares and to treat the answer as known; Utah and Louisiana follow later. The plan for a user under 18 in those states: the journal stays, and Crew, daycare notices and purchases are off. It uses Apple's Declared Age Range API and waits for the developer account, which its sandbox testing needs. |
+| US age laws | Texas requires apps to request the age range Apple shares and to treat the answer as known; its law is in force since May 28, 2026, when the Fifth Circuit stayed the injunction while the case goes on. Utah and Louisiana follow later. The plan for a user under 18 in those states: the journal stays, and Crew, daycare notices and purchases are off. It uses Apple's Declared Age Range API and waits for the developer account, which its sandbox testing needs. |
 | Legal text | The privacy policy, the terms, the health data policy and `docs/PRIVACY-ASSESSMENT.md` were not reviewed by a lawyer. Open questions for that review: whether the journal kept only on the phone counts as collected health data in Washington, and whether other states' health data laws apply. |
 | Code ownership | The code, the characters and the sounds were made with Claude. Anthropic assigns its rights in them, but purely AI-generated material is not protected by copyright in the United States, and the repository is public. Making it private and filing the Germily trademark are to be decided. |
 | Apple symbols on shared cards | Three share cards draw SF Symbols (`StoryCards.swift`), which Apple's license reserves to Apple platforms and forbids in logos. Replacing them with Germily drawings is to be decided. |

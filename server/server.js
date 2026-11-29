@@ -472,14 +472,14 @@ function createApp(options = {}) {
 
   // Stores a notice, then alerts every family it reaches; tokens Apple refuses are forgotten.
   // The alert carries the illness, the group and the status, never the note.
-  async function publish(daycare, { germID, groupID, status, messages, note }, source) {
+  async function publish(daycare, { germID, groupID, status, messages, note, clientID = null }, source) {
     limit(daycare.id, 'noticesPerDay');
     purge();
     const recipients = db.subscriptions.filter((subscription) => subscription.daycareID === daycare.id
       && (groupID === null || subscription.groupIDs.includes(groupID)));
     const notice = {
       id: crypto.randomUUID(), daycareID: daycare.id, groupID, germID, status, messages, note, at: clock(), source,
-      recipients: recipients.length, reports: [],
+      recipients: recipients.length, reports: [], clientID,
     };
     db.notices.push(notice);
     save(true);
@@ -1024,9 +1024,16 @@ document.getElementById('form').addEventListener('submit', (event) => {
         const groupID = body.groupID === null || body.groupID === undefined ? null : String(body.groupID);
         if (groupID !== null && !daycare.groups.some((group) => group.id === groupID)) throw new ApiError(400, 'invalid');
         if (!NOTICE_STATUSES.has(body.status)) throw new ApiError(400, 'invalid');
-        await publish(daycare, {
-          germID: body.germID, groupID, status: body.status, messages: cleanMessages(body.messages), note: cleanNote(body.note),
-        }, 'app');
+        // A retried notice carries the same client ID and is stored and pushed once.
+        const clientID = typeof body.clientID === 'string' && UUID_PATTERN.test(body.clientID) ? body.clientID : null;
+        const repeated = clientID
+          && db.notices.some((notice) => notice.daycareID === daycare.id && notice.clientID === clientID);
+        if (!repeated) {
+          await publish(daycare, {
+            germID: body.germID, groupID, status: body.status, messages: cleanMessages(body.messages),
+            note: cleanNote(body.note), clientID,
+          }, 'app');
+        }
         return json(res, 200, directorState(daycare));
       }
       if (key === 'DELETE /v1/daycare') {

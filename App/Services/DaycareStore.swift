@@ -95,6 +95,7 @@ final class DaycareStore {
         let status: String
         let messages: [String]
         let note: String
+        let clientID: String
     }
 
     private struct EmptyBody: Encodable {}
@@ -471,7 +472,9 @@ final class DaycareStore {
         }
     }
 
-    func send(germID: String, groupID: String?, status: NoticeStatus, messages: [NoticeMessage], note: String) async -> Bool {
+    /// Sends a notice; a retry with the same request ID is stored and pushed only once.
+    func send(germID: String, groupID: String?, status: NoticeStatus, messages: [NoticeMessage], note: String,
+              requestID: String) async -> Bool {
         let picked = NoticeMessage.allCases.filter { messages.contains($0) }.map(\.rawValue)
         #if GERMILY_SIDELOAD
         if isDemo, let current = director {
@@ -489,7 +492,8 @@ final class DaycareStore {
         }) {
             let state: DirectorState = try await self.client(token).send(
                 "POST", "v1/daycare/notices",
-                NoticeBody(germID: germID, groupID: groupID, status: status.rawValue, messages: picked, note: note))
+                NoticeBody(germID: germID, groupID: groupID, status: status.rawValue, messages: picked, note: note,
+                           clientID: requestID))
             self.store(state)
         }
     }

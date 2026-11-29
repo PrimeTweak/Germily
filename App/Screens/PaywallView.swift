@@ -12,6 +12,7 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedID = PassProduct.yearlyID
     @State private var legal: LegalKind?
+    @State private var isRestoring = false
 
     private let backdrop = Color(hex: Swatch.navy)
     private let panel = Color(hex: Swatch.navySurface)
@@ -334,6 +335,21 @@ struct PaywallView: View {
         .disabled(selected == nil || purchases.isPurchasing)
     }
 
+    /// One sync with the App Store at a time; the Pass closes the offer, otherwise the reason shows.
+    private func restore() {
+        guard !isRestoring else { return }
+        isRestoring = true
+        Task {
+            let failure = await purchases.restore()
+            isRestoring = false
+            if model.hasPass {
+                close()
+            } else {
+                purchases.lastError = failure ?? tr("No Season Pass was found for this Apple Account.")
+            }
+        }
+    }
+
     private func price(of product: Product) -> String {
         product.displayPrice + " " + periodLabel(product)
     }
@@ -423,15 +439,10 @@ struct PaywallView: View {
     private var footerLinks: some View {
         HStack(spacing: 18) {
             Button(tr("Restore purchases")) {
-                Task {
-                    let failure = await purchases.restore()
-                    if model.hasPass {
-                        close()
-                    } else {
-                        purchases.lastError = failure ?? tr("No Season Pass was found for this Apple Account.")
-                    }
-                }
+                restore()
             }
+            .disabled(isRestoring)
+            .opacity(isRestoring ? 0.45 : 1)
             Button(tr("Terms")) {
                 legal = .terms
             }

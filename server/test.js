@@ -716,6 +716,21 @@ async function main() {
   now += 2 * DAY;
   assert.equal((await post()).data.notices.length, 2);
 
+  // A retried notice carries the same client ID: it is stored and pushed once
+  now += DAY;
+  const retry = (await call('POST', '/v1/daycares', { body: { name: 'CPE Reprise', groups: [] } })).data;
+  await call('POST', '/v1/daycare-subscriptions', { body: { code: retry.state.daycare.code, pushToken: 'dd'.repeat(32) } });
+  pushed.length = 0;
+  const resend = (clientID) => call('POST', '/v1/daycare/notices', {
+    token: retry.token, body: { status: 'symptoms', germID: 'flu', clientID },
+  });
+  const once = '6f1c2b8e-4d3a-4b5c-9e7f-0a1b2c3d4e5f';
+  await resend(once);
+  assert.equal((await resend(once)).data.notices.length, 1);
+  assert.equal(pushed.length, 1);
+  assert.equal((await resend('7a2d3c9f-5e4b-4c6d-8f0a-1b2c3d4e5f60')).data.notices.length, 2);
+  assert.equal(pushed.length, 2);
+
   // A daycare nobody opens for that long is removed
   now += DAY;
   const idle = (await call('POST', '/v1/daycares', { body: { name: 'CPE Dormant', groups: [] } })).data;

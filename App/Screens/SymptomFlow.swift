@@ -551,7 +551,7 @@ private struct SymptomTile: View {
     }
 }
 
-/// Trouble breathing was ticked: the help lines come before any guess.
+/// Trouble breathing was ticked: a call to a health line comes before any guess.
 private struct UrgentPage: View {
     let flow: SymptomFlow
     let patient: Patient

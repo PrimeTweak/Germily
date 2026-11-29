@@ -81,7 +81,7 @@ enum GuideKeys {
 }
 
 /// The Guide tab: a search over illnesses, myths and lessons, what is new this week, the daily quiz,
-/// the microbe cards shelved by part of the body, the myths, the lessons, then the help lines.
+/// the microbe cards shelved by part of the body, the myths, the lessons, then a note pointing to a doctor or a health line.
 struct LabScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette

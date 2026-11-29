@@ -6,7 +6,7 @@ struct Symptom: Identifiable, Hashable {
     let symbol: String
     let title: String
 
-    /// Trouble breathing is never matched to a germ: it sends the parent to the help lines.
+    /// Trouble breathing is never matched to a germ: it asks the parent to call a health line.
     static let urgentID = "breathing"
 
     static var all: [Symptom] {

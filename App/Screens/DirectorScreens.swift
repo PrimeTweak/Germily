@@ -403,6 +403,8 @@ struct NoticeComposer: View {
     @State private var note = ""
     @State private var showAll = false
     @State private var sending = false
+    /// The last notice tried and its ID: sending the same notice again reuses the ID, so the server keeps one.
+    @State private var attempt: (draft: String, id: String)?
 
     /// The illnesses daycares announce most, shown first.
     private static let common = ["noro", "rhino", "flu", "coxy", "pinky", "lousy", "poxy", "strep"]
@@ -611,9 +613,14 @@ struct NoticeComposer: View {
         guard let germID, let status else { return }
         sending = true
         let reached = recipients
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let draft = [germID, status.rawValue, scope, messages.map(\.rawValue).sorted().joined(separator: ","), text]
+            .joined(separator: "|")
+        let requestID = attempt.flatMap { $0.draft == draft ? $0.id : nil } ?? UUID().uuidString.lowercased()
+        attempt = (draft, requestID)
         Task {
             let done = await daycare.send(germID: germID, groupID: scope.isEmpty ? nil : scope, status: status,
-                                          messages: Array(messages), note: note.trimmingCharacters(in: .whitespacesAndNewlines))
+                                          messages: Array(messages), note: text, requestID: requestID)
             sending = false
             if done {
                 model.toast = trCount(reached, one: "Sent to %lld family.", other: "Sent to %lld families.")

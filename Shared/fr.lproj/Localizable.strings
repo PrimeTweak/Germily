@@ -348,6 +348,7 @@
 "Delete this log?" = "Supprimer cette entrée du journal ?";
 "Delete this photo?" = "Supprimer cette photo ?";
 "Deletes its groups, its notices and its families' subscriptions from the server. Families stop getting notices." = "Supprime du serveur ses groupes, ses avis et les abonnements de ses familles. Les familles ne reçoivent plus d'avis.";
+"Deleting…" = "Suppression en cours…";
 "Diarrhea" = "Diarrhée";
 "Did %@ catch it?" = "%@ l'a attrapé ?";
 "Did you dodge it?" = "Tu l'as esquivé ?";

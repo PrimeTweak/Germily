@@ -16,6 +16,7 @@ struct DataScreen: View {
     @State private var showAll = false
     @State private var confirmErase = false
     @State private var eraseFailed = false
+    @State private var erasing = false
     @State private var importingBackup = false
     @State private var pendingBackup: Backup?
     @State private var backupUnreadable = false
@@ -50,14 +51,22 @@ struct DataScreen: View {
                     Button(role: .destructive) {
                         confirmErase = true
                     } label: {
-                        Label {
-                            Text(tr("Delete everything"))
-                                .fontWeight(.semibold)
-                                .foregroundStyle(palette.ink)
-                        } icon: {
-                            IconTile(symbol: "trash.fill", size: 30)
+                        HStack {
+                            Label {
+                                Text(tr("Delete everything"))
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(palette.ink)
+                            } icon: {
+                                IconTile(symbol: "trash.fill", size: 30)
+                            }
+                            Spacer(minLength: 8)
+                            if erasing {
+                                ProgressView()
+                            }
                         }
                     }
+                    .disabled(erasing)
+                    .accessibilityValue(erasing ? tr("Deleting…") : "")
                 } footer: {
                     Text(tr("Erases your journal, kids, photos, badges and settings from this phone, and your crew and daycare data from the server."))
                 }
@@ -215,7 +224,10 @@ struct DataScreen: View {
         }
     }
 
+    /// One erase at a time: the server first, then this phone.
     private func eraseEverything(skippingServer: Bool = false) {
+        guard !erasing else { return }
+        erasing = true
         Task {
             if !skippingServer {
                 var left = true
@@ -224,6 +236,7 @@ struct DataScreen: View {
                 }
                 let erased = await daycare.eraseServerData()
                 if !left || !erased {
+                    erasing = false
                     eraseFailed = true
                     return
                 }
@@ -234,6 +247,7 @@ struct DataScreen: View {
             if AppIconManager.current != .germily {
                 _ = await AppIconManager.apply(.germily)
             }
+            erasing = false
         }
     }
 }
