@@ -150,7 +150,7 @@ Six curves cover everything; in code they are `Tempo`. Nothing else is used.
 - Lists enter with `cascadeIn`, 0.06 s apart, eight steps at most.
 - SF Symbols: `bounce` confirms a change, `wiggle` calls attention once, `replace` swaps a symbol, `pulse` only marks something urgent.
 - Confetti only on the reward screen, on Victory and on the thank-you of the tip jar.
-- Two effects keep their own curve because they imitate a device: the flap counter falls (ease in, 0.34 s) and the camera flash on a day's photos blinks.
+- One effect keeps its own curve because it imitates a device: the camera flash on a day's photos blinks.
 - The light on the Season Pass ticket crosses it once when it appears.
 
 ## Reduce Motion

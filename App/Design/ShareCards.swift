@@ -98,11 +98,6 @@ struct ShareWordmark: View {
                 Text(tr("Daycare germs, collected."))
                     .font(.system(size: 12, weight: .semibold))
                     .opacity(0.7)
-                if let host = link?.host {
-                    Text(verbatim: host)
-                        .font(.system(size: 11, weight: .bold))
-                        .opacity(0.7)
-                }
             }
             if let link, let code = QRCode.image(for: link.absoluteString) {
                 Image(uiImage: code)
@@ -114,6 +109,28 @@ struct ShareWordmark: View {
             }
         }
         .foregroundStyle(color)
+    }
+}
+
+/// Black and yellow warning stripes along the top and bottom of a share card.
+struct HazardStripes: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: Swatch.night)))
+            let band: CGFloat = 11
+            var x = -size.height
+            while x < size.width + size.height {
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: size.height))
+                path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                path.addLine(to: CGPoint(x: x + size.height + band, y: 0))
+                path.addLine(to: CGPoint(x: x + band, y: size.height))
+                path.closeSubpath()
+                context.fill(path, with: .color(Color(hex: Swatch.hazard)))
+                x += band * 2
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

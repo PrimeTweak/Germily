@@ -1,37 +1,79 @@
 import SwiftUI
 
-/// The Today sign as a card, for a germ-free streak milestone.
+/// The milestone poster: the day count on iris, and the germs left with nothing to do.
 struct MilestoneShareCard: View {
     let days: Int
 
     var body: some View {
         ZStack {
-            Color(hex: Swatch.agarSign)
+            RadialGradient(colors: [Color(hex: Swatch.violetSoft), Color(hex: Swatch.iris), Color(hex: Swatch.irisDeep)],
+                           center: UnitPoint(x: 0.5, y: 0.16), startRadius: 0, endRadius: 520)
             VStack(spacing: 0) {
-                HazardStripes()
-                    .frame(height: 22)
-                Spacer(minLength: 0)
-                Text(tr("This household has gone").uppercased())
-                    .font(.system(size: 14, weight: .heavy))
-                    .kerning(2)
-                FlapCounter(value: days, tileWidth: days >= 100 ? 84 : 104)
-                    .padding(.top, 18)
-                Text(trCount(days, one: "day without a germ", other: "days without a germ").uppercased())
-                    .font(.system(size: 21, weight: .black))
-                    .kerning(0.6)
+                Text(tr("This household has gone"))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color(hex: Swatch.lilacPale))
+                    .padding(.top, 48)
+                Text(verbatim: "\(days)")
+                    .font(.system(size: days >= 100 ? 128 : 178, weight: .bold))
+                    .kerning(-6)
+                    .shadow(color: Color(hex: Swatch.plum).opacity(0.35), radius: 0, y: 6)
+                    .frame(height: days >= 100 ? 116 : 160)
+                    .padding(.top, 2)
+                Text(trCount(days, one: "day without a germ", other: "days without a germ"))
+                    .font(.system(size: 26, weight: .bold))
                     .multilineTextAlignment(.center)
-                    .padding(.top, 18)
-                PillLabel(text: tr("Milestone unlocked"), foreground: Color(hex: Swatch.night), background: Color(hex: Swatch.lime))
-                    .padding(.top, 14)
+                    .padding(.top, 2)
+                BoredGerms()
+                    .padding(.top, 40)
                 Spacer(minLength: 0)
-                ShareWordmark(color: Color(hex: Swatch.night))
+                ShareWordmark()
                     .padding(.bottom, 28)
-                HazardStripes()
-                    .frame(height: 22)
             }
-            .foregroundStyle(Color(hex: Swatch.night))
+            .foregroundStyle(.white)
         }
         .frame(width: 360, height: 640)
+    }
+}
+
+/// Five germs lying around with nothing to do, and the line that says so.
+private struct BoredGerms: View {
+    private struct Lounger: Identifiable {
+        let id: String
+        let x: CGFloat
+        let y: CGFloat
+        let size: CGFloat
+        let tilt: Double
+    }
+
+    private let crowd = [
+        Lounger(id: "germ-rhino", x: 68, y: 144, size: 96, tilt: -14),
+        Lounger(id: "germ-whisper", x: 140, y: 92, size: 96, tilt: 0),
+        Lounger(id: "germ-flu", x: 200, y: 154, size: 100, tilt: 10),
+        Lounger(id: "germ-strep", x: 290, y: 122, size: 104, tilt: 0),
+        Lounger(id: "germ-noro", x: 149, y: 171, size: 70, tilt: -8),
+    ]
+
+    var body: some View {
+        ZStack {
+            Ellipse()
+                .fill(Color(hex: Swatch.ink).opacity(0.18))
+                .frame(width: 300, height: 20)
+                .position(x: 180, y: 198)
+            ForEach(crowd) { germ in
+                Image(germ.id)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: germ.size, height: germ.size)
+                    .rotationEffect(.degrees(germ.tilt))
+                    .position(x: germ.x, y: germ.y)
+            }
+            .accessibilityHidden(true)
+            Text(tr("Meanwhile, the germs are bored."))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(hex: Swatch.lilacPale).opacity(0.85))
+                .position(x: 180, y: 214)
+        }
+        .frame(width: 360, height: 220)
     }
 }
 

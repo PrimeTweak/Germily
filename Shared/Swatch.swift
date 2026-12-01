@@ -13,12 +13,9 @@ enum Swatch {
     static let navyRaised: UInt32 = 0x262A4A
     static let frost: UInt32 = 0xF3F2FA
     static let night: UInt32 = 0x1E1A26
-    static let tileTop: UInt32 = 0x34303D
-    static let tileBottom: UInt32 = 0x1F1C26
     static let plum: UInt32 = 0x2A2140
     static let plumDeep: UInt32 = 0x120F17
     static let chalk: UInt32 = 0xF6F1E7
-    static let agarSign: UInt32 = 0xFFFBF2
     static let cream: UInt32 = 0xFFF6E2
     static let mintBase: UInt32 = 0xE8F6F1
     static let mintAlt: UInt32 = 0xD5ECE3
@@ -76,7 +73,6 @@ enum Swatch {
     static let coralLight: UInt32 = 0xFF7A63
     static let coralSoft: UInt32 = 0xFF8A78
     static let coralPale: UInt32 = 0xFF9C86
-    static let coralHot: UInt32 = 0xFF6A5A
     static let coralInk: UInt32 = 0xCC3A2A
     static let coralWash: UInt32 = 0xFFF3EF
     static let coralMist: UInt32 = 0xFFE4DC
