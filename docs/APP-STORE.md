@@ -7,7 +7,7 @@ Guideline numbers refer to the App Review Guidelines: https://developer.apple.co
 
 | Requirement | How it is met | Where |
 | --- | --- | --- |
-| Built with Xcode 26 and the iOS 26 SDK (required since April 28, 2026) | Workflows run on `macos-26`; `check_bundle.py` prints the SDK used | `.github/workflows/` |
+| Built with Xcode 26 and the iOS 26 SDK (required since April 28, 2026) | Workflows run on `macos-latest`, which is macOS 26; `check_bundle.py` prints the SDK used | `.github/workflows/` |
 | Privacy manifest, one per binary | No tracking, UserDefaults reason `CA92.1`, collected data declared | `App/PrivacyInfo.xcprivacy`, `Widgets/PrivacyInfo.xcprivacy` |
 | Export compliance | `ITSAppUsesNonExemptEncryption` is `false` (HTTPS only) | `App/Info.plist` |
 | 1.2 User-generated content: filter | Crew, display, daycare and group names are filtered server-side; notice notes refuse links and insults | `server/server.js` (`cleanName`, `hasBlockedWord`) |

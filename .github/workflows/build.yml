@@ -27,8 +27,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 40
+    runs-on: macos-latest
+    timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
       TZ: America/Toronto
@@ -148,7 +148,6 @@ jobs:
             -scheme Germily \
             -configuration Release \
             -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
@@ -165,8 +164,8 @@ jobs:
             exit 1
           fi
 
-      # The compiler stops at the first failing file: a type check of both targets
-      # lists every error at once.
+      # Only when the build fails: every Swift file is checked at once, so all the errors
+      # show in a single run.
       - name: List Swift errors
         if: ${{ failure() && steps.build.outcome == 'failure' }}
         run: |
