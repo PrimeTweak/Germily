@@ -11,17 +11,17 @@ iOS app (SwiftUI, iOS 26.2+) that turns the germs a kid brings home from daycare
 
 The workflow, in order:
 
-1. `tools/check_repo.py` and `tools/check_swift.py`: the repository is complete and consistent.
+1. `tools/check_repo.py` and `tools/check_swift.py`: the repository is complete and consistent. A Release first checks that it runs on the default branch, that its version is neither published nor tagged and that `CHANGELOG.md` has its section, then runs `check_repo.py --release`.
 2. `server/test.js`: crew server tests.
 3. `tools/run_logic_tests.sh`: journal rules, streaks, badges, levels, skill tree, milestones, couple duel, family league, season story, stats, journal decoding, the Today mascot, the person file and day one, compiled and run on the build machine. It does not stop the build.
 4. A type check of every Swift file, when the **typecheck** box is ticked. It does not stop the build; it lists all compiler errors at once in the step log and in `build-logs-<run>`.
 5. `tools/check_links.py`: requests every source link shown in the app. A site that refuses scripts, or that does not answer in time twice, is listed as not verified. Informational.
 6. XcodeGen generates `Germily.xcodeproj` from `project.yml`, then `xcodebuild` builds without signing.
-7. `tools/check_bundle.py` inspects the built app, then the IPA is packaged.
+7. The IPA is packaged, then `tools/check_bundle.py` inspects the app inside it and the version and build number are read back from its `Info.plist`.
 
 **Release Germily to TestFlight** signs the app and sends it to TestFlight, then adds the draft release. Setup is in `docs/APP-STORE.md`.
 
-Release and TestFlight ask for the version; left empty, it is `MARKETING_VERSION` in `project.yml`. The build number is the commit count. Release notes are the version's section in `CHANGELOG.md`.
+Release and TestFlight ask for the version; left empty, it is `MARKETING_VERSION` in `project.yml`, which Debug always uses. The build number is the commit count. Release notes are the version's section in `CHANGELOG.md`.
 
 ## Layout
 

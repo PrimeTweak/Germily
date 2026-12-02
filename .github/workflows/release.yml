@@ -1,4 +1,5 @@
-name: Release to TestFlight
+name: Release Germily to TestFlight
+run-name: TestFlight · ${{ github.ref_name }}
 
 # Manual only. Needs a paid Apple Developer account and four repository secrets:
 # APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (see docs/APP-STORE.md).
@@ -6,9 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Marketing version (for example 1.0.0)"
-        required: true
-        default: "1.0.0"
+        description: "Version (empty = MARKETING_VERSION in project.yml)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -16,38 +25,90 @@ jobs:
     timeout-minutes: 60
     env:
       TZ: America/Toronto
+      APP: Germily
+      APP_FILE: Germily
+      GH_TOKEN: ${{ github.token }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Read version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          RAW="$(printf '%s' "$INPUT_VERSION" | tr -d '[:space:]')"
+          RAW="${RAW#v}"
+          if [ -z "$RAW" ]; then
+            RAW="$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' project.yml | head -n 1)"
+          fi
+          if ! printf '%s' "$RAW" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+            echo "::error::Version \"$RAW\" must look like 1, 1.2 or 1.2.3"
+            exit 1
+          fi
+          BUILD_NUMBER="$(git rev-list --count HEAD)"
+          MIN_IOS="$(sed -nE 's/^[[:space:]]*IPHONEOS_DEPLOYMENT_TARGET:[[:space:]]*"?([0-9.]+)"?.*$/\1/p' project.yml | head -n 1)"
+          {
+            echo "VERSION=$RAW"
+            echo "BUILD_NUMBER=$BUILD_NUMBER"
+            echo "MIN_IOS=$MIN_IOS"
+          } >> "$GITHUB_ENV"
+          echo "$APP $RAW, build $BUILD_NUMBER, iOS $MIN_IOS or later"
+
+      - name: Check release
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          if [ "$GITHUB_REF_TYPE" != "branch" ] || [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::A release is built from $DEFAULT_BRANCH only, not from $GITHUB_REF_NAME"
+            exit 1
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null || true)" = "false" ]; then
+            echo "::error::Release $TAG is already published: choose a new version"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG already exists: choose a new version"
+            exit 1
+          fi
+          if ! grep -qxF "## $VERSION" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no \"## $VERSION\" section"
+            exit 1
+          fi
+          echo "$TAG can be released"
 
       - name: Check secrets
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          for NAME in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
-            if [ -z "${!NAME}" ]; then echo "Missing secret for $NAME"; exit 1; fi
+          for NAME in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!NAME}" ]; then echo "::error::Missing secret for $NAME"; exit 1; fi
           done
 
-      - name: Check repository integrity
-        run: |
-          python3 tools/check_repo.py --release
-          python3 tools/check_swift.py
-          node server/test.js
+      - name: Check repository
+        run: python3 tools/check_repo.py --release
 
-      - name: Install the App Store Connect API key
+      - name: Check Swift sources
+        run: python3 tools/check_swift.py
+
+      - name: Crew server tests
+        run: node server/test.js
+
+      - name: Archive
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
           printf '%s' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
-
-      - name: Generate the Xcode project
-        run: |
           brew install xcodegen
           xcodegen generate
-
-      - name: Archive
-        run: |
           xcodebuild archive \
             -project Germily.xcodeproj \
             -scheme Germily \
@@ -55,8 +116,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath build/Germily.xcarchive \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            MARKETING_VERSION="${{ inputs.version }}" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             -allowProvisioningUpdates \
             -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
             -authenticationKeyID "$ASC_KEY_ID" \
@@ -92,14 +153,33 @@ jobs:
 
       - name: Upload to App Store Connect
         run: |
-          xcrun altool --upload-app -f build/export/Germily.ipa -t ios \
+          xcrun altool --upload-app -f build/export/$APP_FILE.ipa -t ios \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
       - name: Keep the signed IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Germily-appstore-${{ github.run_number }}
-          path: build/export/Germily.ipa
+          name: ${{ env.APP_FILE }}-${{ env.VERSION }}-${{ env.BUILD_NUMBER }}-appstore
+          path: build/export/${{ env.APP_FILE }}.ipa
+
+      - name: Publish release draft
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          {
+            printf 'Build %s · iOS %s or later\n\n## What'\''s new\n\n' "$BUILD_NUMBER" "$MIN_IOS"
+            awk -v head="## $VERSION" '
+              $0 == head { found = 1; next }
+              found && /^## / { exit }
+              found && NF == 0 { if (started) blank++; next }
+              found { while (blank > 0) { print ""; blank-- } print; started = 1 }
+            ' CHANGELOG.md
+          } > release-notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --draft=true --target "$GITHUB_SHA" --title "$APP $VERSION" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$APP $VERSION" --notes-file release-notes.md
+          fi
 
       - name: Remove the API key
         if: always()
