@@ -147,7 +147,7 @@ Six curves cover everything; in code they are `Tempo`. Nothing else is used.
 | Reveal | Ease out, 0.8 s | Rings, bars and numbers that count up |
 | Scene | Spring, response 0.6, damping 0.85 | Content that swaps in place: a day sliding, a step of a flow |
 
-- Lists enter with `cascadeIn`, 0.06 s apart, eight steps at most.
+- A tab's own cards appear at once; rows inside a card and lists on other screens enter with `cascadeIn`, 0.06 s apart, eight steps at most.
 - SF Symbols: `bounce` confirms a change, `wiggle` calls attention once, `replace` swaps a symbol, `pulse` only marks something urgent.
 - Confetti only on the reward screen, on Victory and on the thank-you of the tip jar.
 - One effect keeps its own curve because it imitates a device: the camera flash on a day's photos blinks.

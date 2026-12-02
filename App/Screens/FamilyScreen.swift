@@ -66,7 +66,6 @@ struct FamilyScreen: View {
                             MembersCard(people: everyone)
                         }
                         .buttonStyle(PressableStyle())
-                        .cascadeIn(0)
                     } else {
                         ForEach(Array(people.enumerated()), id: \.element) { item in
                             let state = status(of: item.element)
@@ -79,14 +78,11 @@ struct FamilyScreen: View {
                                     .padding(.trailing, 16)
                                     .padding(.bottom, 12)
                             }
-                            .cascadeIn(item.offset)
                         }
                     }
                     RecordTiles(door: $door)
                         .padding(.top, 4)
-                        .cascadeIn(people.count)
                     FamilyCouch(takeSeat: takeSeat)
-                        .cascadeIn(people.count + 1)
                     footnote
                 }
                 .padding(.horizontal, Spacing.page)
