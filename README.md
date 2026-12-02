@@ -4,7 +4,10 @@ iOS app (SwiftUI, iOS 26.2+) that turns the germs a kid brings home from daycare
 
 ## Build
 
-**Build IPA** runs on demand: on github.com, open **Actions > Build IPA > Run workflow**. A push does not start it. The run attaches `Germily-ipa-<run>`, an unsigned IPA for sideloading.
+**Build Germily** runs on demand: on github.com, open **Actions > Build Germily > Run workflow**. A push does not start it. It makes an unsigned IPA for sideloading:
+
+- **Debug**: in the `debug` draft release
+- **Release** (default branch only): in a draft release to publish
 
 The workflow, in order:
 
@@ -16,7 +19,9 @@ The workflow, in order:
 6. XcodeGen generates `Germily.xcodeproj` from `project.yml`, then `xcodebuild` builds without signing.
 7. `tools/check_bundle.py` inspects the built app, then the IPA is packaged.
 
-**Release to TestFlight** is a manual workflow. Setup is in `docs/APP-STORE.md`.
+**Release Germily to TestFlight** signs the app and sends it to TestFlight, then adds the draft release. Setup is in `docs/APP-STORE.md`.
+
+Release and TestFlight ask for the version; left empty, it is `MARKETING_VERSION` in `project.yml`. The build number is the commit count. Release notes are the version's section in `CHANGELOG.md`.
 
 ## Layout
 
@@ -48,7 +53,7 @@ Set in `App/Info.plist`:
 
 The app opens `germily://log` (log sheet) and `germily://today`. The streak widget uses them.
 
-Sideload builds are compiled with `GERMILY_SIDELOAD`, which adds a Season Pass switch in Settings and, while `GermilyServerURL` holds the placeholder, a sample crew kept in memory. Release builds have neither.
+Sideload builds are compiled with `GERMILY_SIDELOAD`, which adds a Season Pass switch in Settings and, while `GermilyServerURL` holds the placeholder, a sample crew kept in memory. TestFlight and App Store builds have neither.
 
 Widgets read a snapshot from the app group `group.ca.germily.app`. An unsigned or re-signed build has no app group, so its widgets stay empty.
 

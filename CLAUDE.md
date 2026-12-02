@@ -10,7 +10,7 @@ Run all three before handing anything over, or use `/qa`:
 - `python3 tools/check_repo.py`
 - `node server/test.js`
 
-No Swift compiler runs outside the Build IPA workflow. When Swift changed, say that it was checked but not compiled.
+No Swift compiler runs outside the Build Germily workflow. When Swift changed, say that it was checked but not compiled.
 
 ## Rules
 
