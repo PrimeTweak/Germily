@@ -40,7 +40,8 @@ REVIEW_MAX_DAYS = 730
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 REQUIRED = [
-    "project.yml", ".gitignore", ".github/workflows/build.yml", ".github/workflows/release.yml", "CHANGELOG.md",
+    "project.yml", ".gitignore", ".github/workflows/debug.yml", ".github/workflows/release.yml",
+    ".github/workflows/testflight.yml",
     "App/Info.plist", "App/Germily.entitlements", "App/PrivacyInfo.xcprivacy", "App/GermilyApp.swift",
     "App/Content/germs.json", "App/Content/articles.json", "App/Content/legal.json",
     "App/en.lproj/InfoPlist.strings", "App/fr.lproj/InfoPlist.strings",

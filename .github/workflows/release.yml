@@ -1,13 +1,17 @@
-name: Release Germily to TestFlight
-run-name: TestFlight · ${{ github.ref_name }}
+name: Release Germily
+run-name: Release · ${{ github.ref_name }}
 
-# Needs a paid Apple Developer account, the app in App Store Connect and four repository
-# secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (see docs/APP-STORE.md).
+# An unsigned IPA for sideloading: Feather signs it on the device, and no certificate or
+# key passes through GitHub.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version (empty = current version)"
+        description: "Version"
+        type: string
+        required: true
+      changelog:
+        description: "Changelog"
         type: string
         default: ""
 
@@ -16,107 +20,133 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  release:
+  build:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     env:
-      GH_TOKEN: ${{ github.token }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
       TZ: America/Toronto
-      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
 
     steps:
       # The whole history, without file contents: the build number is the commit count.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           filter: blob:none
 
-      # The version typed at launch, or MARKETING_VERSION when left empty.
-      # The build number is the commit count.
+      # The version typed at launch. The build number is the commit count.
       - name: Read version
         env:
           VERSION_INPUT: ${{ inputs.version }}
         run: |
-          version=$(sed -nE "s/^[[:space:]]*MARKETING_VERSION:[[:space:]]*['\"]?([^'\"[:space:]]+).*/\1/p" project.yml | head -1)
-          typed=$(printf '%s' "$VERSION_INPUT" | tr -d '[:space:]')
-          if [ -n "$typed" ]; then
-            version="${typed#v}"
-          fi
-          if ! echo "$version" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
-            echo "::error::'$version' is not a version like 1.2.0."
+          version=$(printf '%s' "$VERSION_INPUT" | tr -d '[:space:]')
+          if [ -z "$version" ]; then
+            echo "::error::Type the version to release."
             exit 1
           fi
-          ios=$(sed -nE "s/^[[:space:]]*iOS:[[:space:]]*['\"]?([0-9.]+)['\"]?[[:space:]]*$/\1/p" project.yml | head -1)
-          if [ -z "$ios" ]; then
+          version="${version#[vV]}"
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::Version \"$version\" must look like 1, 1.2 or 1.2.3."
+            exit 1
+          fi
+          ios_min=$(sed -nE "s/^[[:space:]]*iOS:[[:space:]]*['\"]?([0-9.]+)['\"]?[[:space:]]*$/\1/p" project.yml | head -1)
+          if [ -z "$ios_min" ]; then
             echo "::error::No deployment target in project.yml."
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "IOS_MIN=$ios" >> "$GITHUB_ENV"
-          echo "BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          echo "IOS_MIN=$ios_min" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
 
-      # TestFlight takes the default branch only, a version not yet released, and a
-      # CHANGELOG.md section for it.
+      # A release is built from the default branch only, for a version neither released nor
+      # tagged, with a changelog typed at launch. Its items become the release notes.
       - name: Check release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG_INPUT: ${{ inputs.changelog }}
         run: |
-          branch="${{ github.event.repository.default_branch }}"
-          if [ "${{ github.ref_name }}" != "$branch" ]; then
-            echo "::error::Releases are built from $branch only."
+          tag="v$VERSION"
+          if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::Releases are built from $DEFAULT_BRANCH only."
             exit 1
           fi
-          if gh api "repos/${{ github.repository }}/releases/tags/v$VERSION" > /dev/null 2>&1; then
+          if answer=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" 2>&1); then
             echo "::error::Version $VERSION is already released. Type another version."
             exit 1
-          fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "::error::The tag v$VERSION already exists. Type another version."
+          elif ! grep -q 'HTTP 404' <<< "$answer"; then
+            echo "::error::The releases could not be read."
             exit 1
           fi
-          awk -v v="$VERSION" '$0 == "## " v {found = 1; next} found && /^## / {exit} found {print}' \
-            CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "::error::CHANGELOG.md has no section for $VERSION."
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "::error::Tag $tag already exists. Type another version."
+            exit 1
+          elif [ "$status" -ne 2 ]; then
+            echo "::error::The tags could not be read."
             exit 1
           fi
-
-      - name: Check secrets
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          for name in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
-            if [ -z "${!name}" ]; then
-              echo "::error::The secret for $name is missing (Settings > Secrets and variables > Actions)."
-              exit 1
-            fi
-          done
+          printf '%s' "$CHANGELOG_INPUT" | tr ';' '\n' \
+            | sed -E 's/^[[:space:]]*([-*][[:space:]]*)?//; s/[[:space:]]+$//' \
+            | awk 'NF {print "- " $0}' > "$RUNNER_TEMP/changelog.md"
+          if [ ! -s "$RUNNER_TEMP/changelog.md" ]; then
+            echo "::error::Type the changelog to release."
+            exit 1
+          fi
 
       - name: Install Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
-      # Refuses placeholders and health pages not yet reviewed.
+      # Also refuses placeholders and health pages not yet reviewed.
       - name: Check repository integrity
         run: python3 tools/check_repo.py --release
 
+      # Not a compiler: missing symbols, duplicate types and absent assets, in seconds.
       - name: Check Swift sources
         run: python3 tools/check_swift.py
 
       - name: Crew server tests
         run: node server/test.js
 
-      # The SDK decides which Liquid Glass the app gets, so the newest Xcode is used,
-      # not the image's default.
+      # Journal rules, streaks, badges and decoding, compiled and run here. Informational.
+      - name: Logic tests
+        continue-on-error: true
+        run: sh tools/run_logic_tests.sh
+
+      # A site that refuses scripts is listed as not verified. Informational.
+      - name: Source links
+        continue-on-error: true
+        run: python3 tools/check_links.py
+
+      # The newest Xcode that is not a beta: the SDK decides which Liquid Glass the app gets,
+      # and App Store Connect refuses a beta build. Links to an Xcode are skipped.
       - name: Select the newest Xcode
         run: |
-          newest=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$newest" ]; then
-            sudo xcode-select -s "$newest/Contents/Developer"
+          best=""
+          best_version=""
+          for app in /Applications/Xcode*.app; do
+            if [ -L "$app" ]; then continue; fi
+            case "$app" in *[Bb]eta*) continue ;; esac
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2> /dev/null || true)
+            if [ -z "$version" ] || [ "$version" = "$best_version" ]; then continue; fi
+            newest=$(printf '%s\n%s\n' "$best_version" "$version" | sort -t . -k1,1n -k2,2n -k3,3n | tail -1)
+            if [ -z "$best" ] || [ "$newest" = "$version" ]; then
+              best="$app"
+              best_version="$version"
+            fi
+          done
+          if [ -n "$best" ]; then
+            sudo xcode-select -s "$best/Contents/Developer"
           fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
@@ -127,95 +157,97 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate --spec project.yml
 
-      - name: Install the App Store Connect API key
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      # xcodebuild prints its errors first and hundreds of command lines after, so the
+      # errors are pulled out of the log before the result is acted on.
+      - name: Build
+        id: build
         run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          printf '%s' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
-
-      # Automatic signing through the API key: no certificate is stored in the repository.
-      - name: Archive
-        run: |
-          xcodebuild archive \
+          xcodebuild \
             -project Germily.xcodeproj \
             -scheme Germily \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath build/Germily.xcarchive \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="Apple Development" \
-            CODE_SIGNING_REQUIRED=YES \
-            CODE_SIGNING_ALLOWED=YES \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="$BUILD" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            > archive.log 2>&1 || { tail -n 60 archive.log; grep ' error: ' archive.log | sort -u; exit 1; }
-          tail -n 10 archive.log
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) GERMILY_SIDELOAD' \
+            clean build 2>&1 | tee build.log | tail -60 || true
+          echo "======== errors ========"
+          if grep -E "error:" build.log > build-errors.log; then
+            head -40 build-errors.log
+          else
+            echo "(none matched)"
+          fi
+          if grep -q "BUILD FAILED" build.log; then
+            echo "::error::Build failed, see the errors above."
+            exit 1
+          fi
 
-      - name: Export the signed IPA
+      # Only when the build fails: every Swift file is checked at once, so all the errors
+      # show in a single run.
+      - name: List Swift errors
+        if: ${{ failure() && steps.build.outcome == 'failure' }}
         run: |
-          cat > ExportOptions.plist <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>export</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>${TEAM_ID}</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-            <key>uploadSymbols</key><true/>
-          </dict>
-          </plist>
-          EOF
-          xcodebuild -exportArchive \
-            -archivePath build/Germily.xcarchive \
-            -exportPath build/export \
-            -exportOptionsPlist ExportOptions.plist \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          ipa=$(ls build/export/*.ipa | head -1)
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -sdk "$sdk" \
+            -target "arm64-apple-ios$IOS_MIN" -swift-version 5 -D GERMILY_SIDELOAD \
+            -module-name Germily $(find App Shared -name '*.swift') > typecheck-app.log 2>&1 || true
+          xcrun swiftc -typecheck -parse-as-library -application-extension -sdk "$sdk" \
+            -target "arm64-apple-ios$IOS_MIN" -swift-version 5 \
+            -module-name GermilyWidgets $(find Widgets Shared -name '*.swift') > typecheck-widgets.log 2>&1 || true
+          echo "======== app: $(grep -c ' error: ' typecheck-app.log || true) error(s) ========"
+          grep ' error: ' typecheck-app.log | sort -u || true
+          echo "======== widgets: $(grep -c ' error: ' typecheck-widgets.log || true) error(s) ========"
+          grep ' error: ' typecheck-widgets.log | sort -u || true
+
+      # zip, as in the builds that install: ditto --sequesterRsrc adds a __MACOSX folder.
+      - name: Package IPA
+        run: |
+          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
+          if [ -z "$app" ]; then echo "::error::No app was produced."; exit 1; fi
+          suffix=""
+          ipa="out/Germily-$VERSION$suffix.ipa"
+          mkdir -p out/Payload
+          cp -R "$app" out/Payload/
+          (cd out && zip -qry "${ipa#out/}" Payload && rm -rf Payload)
           echo "IPA=$ipa" >> "$GITHUB_ENV"
-          ls -lh build/export
+          ls -l out
 
-      - name: Upload to App Store Connect
+      # The version and build read back from the IPA, then the app inside it inspected.
+      - name: Check IPA
         run: |
-          xcrun altool --upload-app -f "$IPA" -t ios \
-            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          plist=$(grep -m 1 -E '^Payload/[^/]+\.app/Info\.plist$' <<< "$(unzip -Z1 "$IPA")")
+          unzip -p "$IPA" "$plist" > ipa-info.plist
+          shown=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' ipa-info.plist)
+          number=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' ipa-info.plist)
+          if [ "$shown" != "$VERSION" ] || [ "$number" != "$BUILD_NUMBER" ]; then
+            echo "::error::The IPA says $shown ($number), expected $VERSION ($BUILD_NUMBER)."
+            exit 1
+          fi
+          mkdir -p ipa-check
+          unzip -qo "$IPA" -d ipa-check
+          python3 tools/check_bundle.py ipa-check/Payload/Germily.app
 
-      - name: Keep the signed IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: Germily-appstore-${{ env.VERSION }}
-          path: ${{ env.IPA }}
-
-      # One draft per version: an existing draft keeps its files and gets the new notes.
+      # The release stays a draft: its tag is created on this commit when it is published.
       - name: Publish release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          tag="v$VERSION"
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+                        --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
           {
             echo "iOS $IOS_MIN or later"
             echo
             echo "## What's new"
             echo
-            cat notes.md
-          } > body.md
-          id=$(gh api "repos/${{ github.repository }}/releases" --paginate \
-                 --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id" | head -1)
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/${{ github.repository }}/releases/$id" \
-              -f target_commitish="${{ github.sha }}" -F body=@body.md > /dev/null
-          else
-            gh release create "v$VERSION" --draft --target "${{ github.sha }}" \
-              --title "Germily $VERSION" --notes-file body.md
-          fi
-
-      - name: Remove the API key
-        if: always()
-        run: rm -f ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+            cat "$RUNNER_TEMP/changelog.md"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" "$IPA" --draft --target "$GITHUB_SHA" \
+            --title "Germily $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
